@@ -12,6 +12,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.JavascriptInterface
 import org.json.JSONObject
 import org.json.JSONTokener
 
@@ -53,6 +54,11 @@ class MainActivity : Activity() {
                 cb.invoke(origin, true, false)
             }
         }
+        // اللوحة تنادي LawhatiApp.sync() عند تغيير الإعدادات → الويدجيت يتحدّث فوراً
+        web.addJavascriptInterface(object {
+            @JavascriptInterface
+            fun sync() { runOnUiThread { this@MainActivity.sync() } }
+        }, "LawhatiApp")
         if (b != null) web.restoreState(b) else web.loadUrl(Data.DASH_URL)
     }
 

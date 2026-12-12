@@ -71,11 +71,15 @@ const DEF = {
   ejs: { service: '', template: '', key: '', to: '' }, emailAlerts: false,
   dailyOn: false, dailyTime: '08:00', dailyEmail: true, dailyNtfy: true,
   prayerRemind: true, prayerBefore: 10, prayerAdhan: true,
+  wg: { same: true, bg: [...PRESETS[0].bg], accent: PRESETS[0].accent, theme: 'dark', opacity: 1, tile: .14, radius: 22, style: 'gradient', glow: true, mats: true },
 };
 let S = { ...DEF, ...store.get('settings', {}) };
 S.ejs = { ...DEF.ejs, ...(S.ejs || {}) };
+S.wg = { ...DEF.wg, ...(S.wg || {}) };
 if (S.currency === 'EGP' && !S.materialsUrl && !store.get('officialMigrated')) { S.materialsUrl = OFFICIAL_MATS; store.set('officialMigrated', 1); store.set('settings', S); }
-const saveS = () => store.set('settings', S);
+const saveS = () => { store.set('settings', S); clearTimeout(saveS.t); saveS.t = setTimeout(() => { try { window.LawhatiApp && LawhatiApp.sync(); } catch (e) { } }, 400); };
+// ألوان الويدجيت الفعلية (مستقلة أو نفس اللوحة)
+const wgEff = () => S.wg.same ? { ...S.wg, bg: S.bg, accent: S.accent, theme: S.theme, radius: S.radius, tile: S.alpha } : S.wg;
 
 let D = store.get('data', {});           // fx, gold, weather, prayer, prev, last, hist
 const saveD = () => store.set('data', D);
@@ -655,6 +659,22 @@ function renderDrawer() {
   </details>
 
   <h3 id="secWidget">📲 الويدجيت على الشاشة الرئيسية</h3>
+  <h4 style="margin:.4rem 0">🎨 ألوان وشكل الويدجيت</h4>
+  <div id="wgPrev" class="wg-prev"></div>
+  <div class="field"><label>نفس ألوان اللوحة</label>${sw('wgSame', S.wg.same)}</div>
+  <div id="wgOwn" ${S.wg.same ? 'hidden' : ''}>
+    <div class="presets">${PRESETS.map((p, i) => `<div class="preset wpreset ${S.wg.bg.join() === p.bg.join() ? 'on' : ''}" data-p="${i}" title="${p.n}" style="background:linear-gradient(135deg,${p.bg.join(',')})"><i style="background:${p.accent}"></i></div>`).join('')}</div>
+    <div class="field"><label>ألوان الخلفية</label><div style="display:flex;gap:6px"><input type="color" id="wc0" value="${S.wg.bg[0]}"><input type="color" id="wc1" value="${S.wg.bg[1]}"><input type="color" id="wc2" value="${S.wg.bg[2]}"></div></div>
+    <div class="field"><label>اللون الرئيسي</label><input type="color" id="wcA" value="${S.wg.accent}"></div>
+    <div class="field"><label>لون الكتابة</label><select id="wgTheme"><option value="dark" ${S.wg.theme === 'dark' ? 'selected' : ''}>أبيض (للخلفيات الداكنة)</option><option value="light" ${S.wg.theme === 'light' ? 'selected' : ''}>داكن (للخلفيات الفاتحة)</option></select></div>
+    <div class="field col"><label>شفافية البلاطات: <b id="vWgTile">${Math.round(S.wg.tile * 100)}%</b></label><input type="range" id="rWgTile" min="0" max="50" value="${Math.round(S.wg.tile * 100)}"></div>
+    <div class="field col"><label>استدارة الحواف: <b id="vWgRad">${S.wg.radius}px</b></label><input type="range" id="rWgRad" min="6" max="34" value="${S.wg.radius}"></div>
+  </div>
+  <div class="field"><label>شكل الخلفية</label><select id="wgStyle"><option value="gradient" ${S.wg.style === 'gradient' ? 'selected' : ''}>تدرّج</option><option value="mesh" ${S.wg.style === 'mesh' ? 'selected' : ''}>تدرّج ناعم متعدد</option><option value="solid" ${S.wg.style === 'solid' ? 'selected' : ''}>لون واحد</option></select></div>
+  <div class="field col"><label>عتامة الخلفية (أقل = تظهر خلفية الشاشة من وراها): <b id="vWgOp">${Math.round(S.wg.opacity * 100)}%</b></label><input type="range" id="rWgOp" min="0" max="100" value="${Math.round(S.wg.opacity * 100)}"></div>
+  <div class="field"><label>توهّج اللون الرئيسي</label>${sw('wgGlow', S.wg.glow)}</div>
+  <div class="field"><label>إظهار مواد البناء (في الحجم الكبير)</label>${sw('wgMats', S.wg.mats)}</div>
+  <div class="help">الألوان تتطبّق على ويدجيت الأندرويد فوراً لما تفتح تطبيق «لوحتي» (حدّثه لآخر نسخة من الزرار تحت)، وعلى الآيفون بعد ما تنسخ الكود من جديد. كبّر الويدجيت على الشاشة الرئيسية عشان تظهر الصلوات والعملات ومواد البناء والتوقعات.</div>
   <div class="help"><b>🍎 الآيفون والآيباد (ويظهر على سطح مكتب الماك أيضاً):</b><br>
   1) ثبّت تطبيق <b>Scriptable</b> المجاني من App Store.<br>
   2) اضغط «نسخ كود ويدجيت الآيفون» هنا (من الآيفون نفسه).<br>
@@ -745,10 +765,38 @@ function renderDrawer() {
       url: location.href.split(/[?#]/)[0].replace(/index\.html$/, ''), currency: S.currency, watch: S.watch.filter(c => c !== S.currency),
       city: S.city.name, lat: S.city.lat, lon: S.city.lon, method: S.method, goldPremium: +S.goldPremium || 0, materialsUrl: S.materialsUrl ? new URL(S.materialsUrl, location.href).href : '',
       materials: M.filter(m => m.price != null && !m.demo).map(m => ({ name: m.name, unit: m.unit, price: m.price })),
-      theme: S.theme, bg: S.bg, accent: S.accent, alpha: S.alpha, radius: S.radius,
+      theme: wgEff().theme, bg: wgEff().bg, accent: wgEff().accent, alpha: wgEff().tile, radius: wgEff().radius,
     };
     return tpl.replace('__CFG__', JSON.stringify(cfg, null, 2));
   };
+  // ألوان الويدجيت + معاينة حيّة
+  const wgPrev = () => {
+    const w = wgEff(), op = S.wg.opacity, hex = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
+    const bg = S.wg.style === 'solid' ? hex(w.bg[0], op) : S.wg.style === 'mesh'
+      ? `radial-gradient(circle at 85% 15%,${hex(w.bg[2], op)},transparent 60%),radial-gradient(circle at 15% 90%,${hex(w.bg[1], op)},transparent 60%),linear-gradient(225deg,${w.bg.map(c => hex(c, op)).join(',')})`
+      : `linear-gradient(135deg,${w.bg.map(c => hex(c, op)).join(',')})`;
+    const glow = S.wg.glow ? `radial-gradient(circle at 8% 0,${hex(w.accent, .38)},transparent 55%),` : '';
+    const lt = w.theme === 'light', tx = lt ? '#14213d' : '#fff';
+    const tile = lt ? `rgba(255,255,255,${Math.min(.85, w.tile * 2.4 + .18)})` : `rgba(255,255,255,${w.tile * .75 + .03})`;
+    const [cr, cg, cb] = [1, 3, 5].map(i => parseInt(w.accent.slice(i, i + 2), 16) / 255), on = (0.299 * cr + 0.587 * cg + 0.114 * cb) > .62 ? '#111' : '#fff';
+    $('#wgPrev').innerHTML = `<div class="wgp" style="background:${glow}${bg};color:${tx};border-radius:${w.radius}px;--t:${tile};--a:${w.accent};--r:${Math.max(8, w.radius * .62)}px">
+      <div class="wgp-h"><div><b>السبت 12 ديسمبر</b><small>22 جمادى الآخرة · ${esc(S.city.name)}</small></div><span class="wgp-pill" style="color:${on}">العصر · بعد 1:24:05</span></div>
+      <div class="wgp-row"><div class="wgp-t"><small>☀️ ${esc(S.city.name)}</small><b>24°</b><small>صافٍ · ↑27° ↓15°</small></div><div class="wgp-t"><small>🪙 ذهب عيار 21</small><b>5,840</b><svg viewBox="0 0 100 24" preserveAspectRatio="none"><polyline fill="none" stroke="${w.accent}" stroke-width="2" points="0,18 20,15 40,17 60,9 80,11 100,4"/></svg></div></div>
+      <div class="wgp-t wgp-pr">${['الفجر', 'الظهر', 'العصر', 'المغرب', 'العشاء'].map((n, i) => `<span class="${i === 2 ? 'on' : ''}" style="${i === 2 ? 'color:' + on : ''}"><small>${n}</small><b>${['5:12', '11:48', '2:39', '5:00', '6:21'][i]}</b></span>`).join('')}</div></div>`;
+  };
+  wgPrev();
+  const wgLive = () => { saveS(); wgPrev(); };
+  $('#wgSame').onchange = e => { S.wg.same = e.target.checked; if (!S.wg.same && S.wg.bg.join() === DEF.wg.bg.join()) { S.wg.bg = [...S.bg]; S.wg.accent = S.accent; S.wg.theme = S.theme; S.wg.radius = S.radius; S.wg.tile = S.alpha; } $('#wgOwn').hidden = S.wg.same; wgLive(); };
+  $$('.wpreset', D_).forEach(p => p.onclick = () => { const P = PRESETS[p.dataset.p]; S.wg.bg = [...P.bg]; S.wg.accent = P.accent; S.wg.theme = P.theme; $$('.wpreset', D_).forEach(x => x.classList.toggle('on', x === p)); ['wc0', 'wc1', 'wc2'].forEach((id, i) => $('#' + id).value = P.bg[i]); $('#wcA').value = P.accent; $('#wgTheme').value = P.theme; wgLive(); });
+  ['wc0', 'wc1', 'wc2'].forEach((id, i) => $('#' + id).oninput = e => { S.wg.bg[i] = e.target.value; wgLive(); });
+  $('#wcA').oninput = e => { S.wg.accent = e.target.value; wgLive(); };
+  $('#wgTheme').onchange = e => { S.wg.theme = e.target.value; wgLive(); };
+  $('#wgStyle').onchange = e => { S.wg.style = e.target.value; wgLive(); };
+  $('#rWgTile').oninput = e => { S.wg.tile = e.target.value / 100; $('#vWgTile').textContent = e.target.value + '%'; wgLive(); };
+  $('#rWgRad').oninput = e => { S.wg.radius = +e.target.value; $('#vWgRad').textContent = S.wg.radius + 'px'; wgLive(); };
+  $('#rWgOp').oninput = e => { S.wg.opacity = e.target.value / 100; $('#vWgOp').textContent = e.target.value + '%'; wgLive(); };
+  $('#wgGlow').onchange = e => { S.wg.glow = e.target.checked; wgLive(); };
+  $('#wgMats').onchange = e => { S.wg.mats = e.target.checked; wgLive(); };
   $('#wCopy').onclick = () => {
     const code = widgetCode(); if (!code) return toast('لحظة… جارٍ تجهيز الكود', 'حاول مرة أخرى بعد ثانية');
     navigator.clipboard.writeText(code).then(() => toast('تم نسخ كود الويدجيت ✓', 'الصقه في تطبيق Scriptable')).catch(() => {

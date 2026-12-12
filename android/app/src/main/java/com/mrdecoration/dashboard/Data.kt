@@ -51,6 +51,22 @@ object Data {
         }
         val accent: String = o.optString("accent", "#38bdf8")
         val radius: Double = o.optDouble("radius", 22.0).let { if (it.isNaN()) 22.0 else it }
+        val arabDigits: Boolean = o.optString("digits", "latn") == "arab"
+
+        // ألوان الويدجيت (إعداد مستقل، أو نفس ألوان اللوحة)
+        private val wg: JSONObject = o.optJSONObject("wg") ?: JSONObject()
+        private val wgOwn: Boolean = wg.length() > 0 && !wg.optBoolean("same", true)
+        val wBg: List<String> = if (wgOwn) run {
+            val a = wg.optJSONArray("bg"); if (a != null && a.length() >= 3) (0 until 3).map { a.optString(it) } else bg
+        } else bg
+        val wAccent: String = if (wgOwn) wg.optString("accent", accent) else accent
+        val wLight: Boolean = if (wgOwn) wg.optString("theme", "dark") == "light" else light
+        val wOpacity: Double = wg.optDouble("opacity", 1.0).let { if (it.isNaN()) 1.0 else it.coerceIn(0.0, 1.0) }
+        val wTile: Double = wg.optDouble("tile", if (wgOwn) 0.14 else o.optDouble("alpha", 0.14)).let { if (it.isNaN()) 0.14 else it.coerceIn(0.0, 0.6) }
+        val wRadius: Double = if (wgOwn) wg.optDouble("radius", radius).let { if (it.isNaN()) radius else it } else radius
+        val wStyle: String = wg.optString("style", "gradient")
+        val wGlow: Boolean = wg.optBoolean("glow", true)
+        val wMats: Boolean = wg.optBoolean("mats", true)
     }
 
     fun settings(c: Context): Settings = Settings(
@@ -79,11 +95,16 @@ object Data {
             d.put("xau", x); d.put("xauDay", ds); ok++
         }
         runCatching {
-            d.put("wx", JSONObject(http("https://api.open-meteo.com/v1/forecast?latitude=${s.lat}&longitude=${s.lon}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1"))); ok++
+            d.put("wx", JSONObject(http("https://api.open-meteo.com/v1/forecast?latitude=${s.lat}&longitude=${s.lon}&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&forecast_days=4"))); ok++
         }
         runCatching {
             val j = JSONObject(http("https://api.aladhan.com/v1/timings/$ds?latitude=${s.lat}&longitude=${s.lon}&method=${s.method}"))
-            d.put("pr", j.getJSONObject("data").getJSONObject("timings")); d.put("prDay", ds); ok++
+            val jd = j.getJSONObject("data")
+            d.put("pr", jd.getJSONObject("timings")); d.put("prDay", ds); ok++
+            runCatching {
+                val h = jd.getJSONObject("date").getJSONObject("hijri")
+                d.put("hijri", "${h.optString("day").trimStart('0')} ${h.getJSONObject("month").optString("ar")} ${h.optString("year")}")
+            }
         }
         if (s.materialsUrl.isNotBlank()) runCatching {
             val u = if (s.materialsUrl.startsWith("http")) s.materialsUrl else DASH_URL + s.materialsUrl.removePrefix("./").removePrefix("/")
@@ -91,8 +112,33 @@ object Data {
             if (m.length() > 0) d.put("mats", m)
         } else d.remove("mats")
         if (ok == 0) throw IllegalStateException("offline")
+        runCatching { history(d, s, ds) }
         d.put("t", System.currentTimeMillis())
         prefs(c).edit().putString("data", d.toString()).apply()
+    }
+
+    /** سجل يومي لسعر الذهب والعملة الرئيسية (للرسم البياني الصغير ونسبة التغير) */
+    private fun history(d: JSONObject, s: Settings, ds: String) {
+        val rates = d.optJSONObject("rates") ?: return
+        val usdL = rates.optDouble(s.currency, Double.NaN)
+        val xau = d.optDouble("xau", Double.NaN)
+        val key = s.currency + "/" + s.watch.first()
+        val h = d.optJSONObject("hist")?.takeIf { it.optString("key") == key } ?: JSONObject().put("key", key)
+        fun push(name: String, v: Double) {
+            if (v.isNaN() || v.isInfinite()) return
+            val a = h.optJSONArray(name) ?: JSONArray()
+            val out = JSONArray()
+            val n = a.length()
+            val last = if (n > 0) a.optJSONObject(n - 1) else null
+            val keep = if (last?.optString("d") == ds) n - 1 else n
+            for (i in maxOf(0, keep - 13) until keep) out.put(a.get(i))
+            out.put(JSONObject().put("d", ds).put("v", v))
+            h.put(name, out)
+        }
+        push("g", xau / OZ * usdL * 21 / 24.0 * (1 + s.premium / 100))
+        val r = rates.optDouble(s.watch.first(), Double.NaN)
+        push("f", if (r.isNaN() || r == 0.0) Double.NaN else usdL / r)
+        d.put("hist", h)
     }
 
     private fun num(s: String?): Double? {
@@ -134,7 +180,7 @@ object Data {
                 for (k in 0 until arr.length()) {
                     val o = arr.getJSONObject(k)
                     val p = num(o.opt("price")?.toString() ?: o.opt("السعر")?.toString()) ?: continue
-                    out.put(JSONObject().put("name", o.optString("name", o.optString("الاسم"))).put("unit", o.optString("unit", o.optString("الوحدة"))).put("price", p))
+                    out.put(JSONObject().put("name", o.optString("name", o.optString("الاسم"))).put("unit", o.optString("unit", o.optString("الوحدة"))).put("price", p).put("src", o.optString("src", "")))
                 }
             }
             return out

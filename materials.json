@@ -3,42 +3,215 @@
   "via": "مصراوي",
   "url": "https://www.masrawy.com/news/news_economy/details/2026/12/12/3092741/%D8%A3%D8%B3%D8%B9%D8%A7%D8%B1-%D8%A7%D9%84%D8%AD%D8%AF%D9%8A%D8%AF-%D9%88%D8%A7%D9%84%D8%A3%D8%B3%D9%85%D9%86%D8%AA-%D8%A7%D9%84%D9%8A%D9%88%D9%85-%D8%A7%D9%84%D8%B3%D8%A8%D8%AA-%D9%81%D9%8A-%D8%A7%D9%84%D8%A3%D8%B3%D9%88%D8%A7%D9%82-%D9%85%D9%88%D9%82%D8%B9-%D8%B1%D8%B3%D9%85%D9%8A-",
   "date": "2026-12-12",
-  "updated": "2026-12-12T20:25+02:00",
   "items": [
     {
       "name": "حديد استثماري (متوسط)",
       "unit": "طن",
-      "price": 39324.69
+      "price": 39324.69,
+      "src": "daily"
     },
     {
       "name": "حديد عز",
       "unit": "طن",
-      "price": 41321.78
+      "price": 41321.78,
+      "src": "daily"
     },
     {
       "name": "حديد المصريين",
       "unit": "طن",
-      "price": 39400.0
+      "price": 39400.0,
+      "src": "daily"
     },
     {
       "name": "حديد بشاي",
       "unit": "طن",
-      "price": 39800.0
+      "price": 39800.0,
+      "src": "daily"
     },
     {
       "name": "حديد المراكبي",
       "unit": "طن",
-      "price": 39400.0
+      "price": 39400.0,
+      "src": "daily"
     },
     {
       "name": "حديد العتال",
       "unit": "طن",
-      "price": 39500.0
+      "price": 39500.0,
+      "src": "daily"
     },
     {
       "name": "أسمنت رمادي",
       "unit": "طن",
-      "price": 4121.95
+      "price": 4121.95,
+      "src": "daily"
+    },
+    {
+      "name": "طوب أسمنتي مصمت 25×12×6 سم",
+      "unit": "ألف طوبة",
+      "price": 3194.3,
+      "src": "bulletin"
+    },
+    {
+      "name": "بلوك أسمنتي مفرغ 40×20×20 سم",
+      "unit": "ألف بلوكة",
+      "price": 19649.0,
+      "src": "bulletin"
+    },
+    {
+      "name": "بلوك أسمنتي مفرغ 40×20×12 سم",
+      "unit": "ألف بلوكة",
+      "price": 14829.0,
+      "src": "bulletin"
+    },
+    {
+      "name": "طوب طفلي 25×12×13 سم",
+      "unit": "ألف طوبة",
+      "price": 5529.0,
+      "src": "bulletin"
+    },
+    {
+      "name": "طوب طفلي 24×11×6 سم",
+      "unit": "ألف طوبة",
+      "price": 2625.0,
+      "src": "bulletin"
+    },
+    {
+      "name": "رمل حرش",
+      "unit": "م³",
+      "price": 210.0,
+      "src": "bulletin"
+    },
+    {
+      "name": "رمل ناعم",
+      "unit": "م³",
+      "price": 200.0,
+      "src": "bulletin"
+    },
+    {
+      "name": "زلط عادة",
+      "unit": "م³",
+      "price": 420.0,
+      "src": "bulletin"
+    },
+    {
+      "name": "زلط مخصوص",
+      "unit": "م³",
+      "price": 430.0,
+      "src": "bulletin"
+    },
+    {
+      "name": "زلط فينو",
+      "unit": "م³",
+      "price": 530.0,
+      "src": "bulletin"
+    },
+    {
+      "name": "جبس فاخر",
+      "unit": "طن",
+      "price": 2100.0,
+      "src": "bulletin"
+    },
+    {
+      "name": "جبس مكلسن",
+      "unit": "طن",
+      "price": 1900.0,
+      "src": "bulletin"
+    }
+  ],
+  "bulletin": {
+    "title": "نشرة أسعار مواد البناء عن شهر نوفمبر 2026",
+    "url": "https://img.mhuc.gov.eg/images/a26042f8-907f-4c16-a919-aa68fc300d51.pdf",
+    "month": "نوفمبر",
+    "items": [
+      {
+        "name": "طوب أسمنتي مصمت 25×12×6 سم",
+        "unit": "ألف طوبة",
+        "price": 3194.3,
+        "src": "bulletin"
+      },
+      {
+        "name": "بلوك أسمنتي مفرغ 40×20×20 سم",
+        "unit": "ألف بلوكة",
+        "price": 19649.0,
+        "src": "bulletin"
+      },
+      {
+        "name": "بلوك أسمنتي مفرغ 40×20×12 سم",
+        "unit": "ألف بلوكة",
+        "price": 14829.0,
+        "src": "bulletin"
+      },
+      {
+        "name": "طوب طفلي 25×12×13 سم",
+        "unit": "ألف طوبة",
+        "price": 5529.0,
+        "src": "bulletin"
+      },
+      {
+        "name": "طوب طفلي 24×11×6 سم",
+        "unit": "ألف طوبة",
+        "price": 2625.0,
+        "src": "bulletin"
+      },
+      {
+        "name": "رمل حرش",
+        "unit": "م³",
+        "price": 210.0,
+        "src": "bulletin"
+      },
+      {
+        "name": "رمل ناعم",
+        "unit": "م³",
+        "price": 200.0,
+        "src": "bulletin"
+      },
+      {
+        "name": "زلط عادة",
+        "unit": "م³",
+        "price": 420.0,
+        "src": "bulletin"
+      },
+      {
+        "name": "زلط مخصوص",
+        "unit": "م³",
+        "price": 430.0,
+        "src": "bulletin"
+      },
+      {
+        "name": "زلط فينو",
+        "unit": "م³",
+        "price": 530.0,
+        "src": "bulletin"
+      },
+      {
+        "name": "جبس فاخر",
+        "unit": "طن",
+        "price": 2100.0,
+        "src": "bulletin"
+      },
+      {
+        "name": "جبس مكلسن",
+        "unit": "طن",
+        "price": 1900.0,
+        "src": "bulletin"
+      }
+    ]
+  },
+  "updated": "2026-12-12T20:51+02:00",
+  "sources": [
+    {
+      "name": "بوابة الأسعار المحلية والعالمية — مركز المعلومات ودعم اتخاذ القرار بمجلس الوزراء",
+      "via": "مصراوي",
+      "url": "https://www.masrawy.com/news/news_economy/details/2026/12/12/3092741/%D8%A3%D8%B3%D8%B9%D8%A7%D8%B1-%D8%A7%D9%84%D8%AD%D8%AF%D9%8A%D8%AF-%D9%88%D8%A7%D9%84%D8%A3%D8%B3%D9%85%D9%86%D8%AA-%D8%A7%D9%84%D9%8A%D9%88%D9%85-%D8%A7%D9%84%D8%B3%D8%A8%D8%AA-%D9%81%D9%8A-%D8%A7%D9%84%D8%A3%D8%B3%D9%88%D8%A7%D9%82-%D9%85%D9%88%D9%82%D8%B9-%D8%B1%D8%B3%D9%85%D9%8A-",
+      "date": "2026-12-12",
+      "covers": "الحديد والأسمنت — يومياً"
+    },
+    {
+      "name": "وزارة الإسكان — الإدارة المركزية لمواد البناء",
+      "url": "https://img.mhuc.gov.eg/images/a26042f8-907f-4c16-a919-aa68fc300d51.pdf",
+      "date": "نشرة شهر نوفمبر",
+      "covers": "الطوب والبلوك والرمل والزلط والجبس — شهرياً"
     }
   ]
 }

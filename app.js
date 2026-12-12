@@ -200,10 +200,11 @@ async function loadMaterials() {
     const j = JSON.parse(txt); const arr = Array.isArray(j) ? j : (j.items || j.materials || []);
     D.matSource = j.source ? { name: j.source, via: j.via, url: j.url, date: j.date } : null;
     // عند ربط المصدر الرسمي: احذف أمثلة الحديد والأسمنت التجريبية لأن الأسعار الحقيقية ستحل محلها
-    if (j.source) M = M.filter(m => !(m.demo && /حديد|أسمنت/.test(m.name)));
-    items = arr.map(o => ({ name: o.name ?? o['الاسم'] ?? o['المادة'], unit: o.unit ?? o['الوحدة'] ?? '', price: toNum(o.price ?? o['السعر']) }));
+    if (j.source) M = M.filter(m => !(m.demo && /حديد|أسمنت|طوب|بلوك|رمل|زلط|جبس/.test(m.name)));
+    items = arr.map(o => ({ name: o.name ?? o['الاسم'] ?? o['المادة'], unit: o.unit ?? o['الوحدة'] ?? '', price: toNum(o.price ?? o['السعر']), osrc: o.src || '' }));
+    D.matSources = Array.isArray(j.sources) ? j.sources : null;
   } catch {
-    D.matSource = null;
+    D.matSource = null; D.matSources = null;
     const rows = parseCSV(txt);
     if (rows.length && toNum(rows[0][rows[0].length - 1]) == null && toNum(rows[0][1]) == null) rows.shift(); // header
     items = rows.map(r => r.length >= 3 ? { name: r[0], unit: r[1], price: toNum(r[2]) } : { name: r[0], unit: '', price: toNum(r[1]) });
@@ -215,7 +216,7 @@ async function loadMaterials() {
     let m = M.find(x => x.name.trim() === name);
     if (!m) { m = { id: uid(), name, unit: it.unit || '', price: null, prev: null, hist: [] }; M.push(m); }
     setMatPrice(m, it.price); if (it.unit) m.unit = it.unit;
-    m.demo = false; m.src = 'sheet'; n++;
+    m.demo = false; m.src = 'sheet'; m.osrc = it.osrc || ''; n++;
   }
   if (!n) throw new Error('لم يتم العثور على بيانات صالحة');
   if (D.matSource) { const names = items.map(i => String(i.name).trim()); M.sort((a, b) => { const ia = names.indexOf(a.name.trim()), ib = names.indexOf(b.name.trim()); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib); }); }
@@ -361,17 +362,17 @@ function renderMaterials() {
   const anyDemo = M.some(m => m.demo);
   el.innerHTML = `<div class="card-h"><h2><span class="ic">🏗️</span>أسعار مواد البناء</h2>
     <div class="btn-row" style="margin:0"><button class="btn sm" data-act="mat-sync">⟳ مزامنة</button><button class="btn sm primary" data-act="mat-add">＋ إضافة مادة</button></div></div>
-    ${anyDemo ? `<div class="help" style="margin:0 0 8px">⚠️ الأسعار المعلّمة «تجريبي» أمثلة فقط — عدّلها، أو اربط جدول Google Sheets من الإعدادات ليتم تحديثها تلقائياً.</div>` : ''}
+    ${anyDemo ? `<div class="help" style="margin:0 0 8px">⚠️ الأسعار المعلّمة «تجريبي» أمثلة فقط — اضغط ✎ لتعديلها بأسعارك.</div>` : ''}
     <div class="tbl-wrap"><table><thead><tr><th>المادة</th><th>الوحدة</th><th>السعر (${cur})</th><th>التغير</th><th>الاتجاه</th><th></th></tr></thead><tbody>
     ${M.map(m => `<tr>
-      <td><b>${esc(m.name)}</b>${m.demo ? '<span class="badge">تجريبي</span>' : m.src === 'sheet' ? `<span class="badge sheet">${D.matSource ? '🇪🇬 رسمي' : 'تلقائي'}</span>` : ''}</td>
+      <td><b>${esc(m.name)}</b>${m.demo ? '<span class="badge">تجريبي</span>' : m.src === 'sheet' ? `<span class="badge sheet">${!D.matSource ? 'تلقائي' : m.osrc === 'bulletin' ? '🏛️ وزارة الإسكان' : '🇪🇬 مجلس الوزراء'}</span>` : ''}</td>
       <td class="muted">${esc(m.unit)}</td>
       <td><b class="num">${m.price == null ? '<span class="muted">أدخل السعر</span>' : nf(m.price, 2)}</b></td>
       <td>${chg(m.price, m.prev)}</td>
       <td>${spark(m.hist, 'mini', 90, 28)}</td>
       <td><div class="tact"><button title="تعديل" data-act="mat-edit" data-id="${m.id}">✎</button><button title="حذف" data-act="mat-del" data-id="${m.id}">🗑</button></div></td>
     </tr>`).join('')}</tbody></table></div>
-    <div class="sub small" style="margin-top:8px">${D.matSource && S.materialsUrl ? `✅ أسعار رسمية من <b>${esc(D.matSource.name)}</b> · أسعار يوم ${esc(D.matSource.date || '')} · <a href="${esc(D.matSource.url)}" target="_blank" rel="noopener" style="color:var(--accent)">المصدر</a> · تتحدّث تلقائياً` : S.materialsUrl ? `مصدر تلقائي متصل · آخر مزامنة ${timeAgo(D.matSync) || '—'}` : 'المصدر: إدخال يدوي — يمكنك ربط مصدر تلقائي من ⚙︎ الإعدادات'}</div>`;
+    <div class="sub small" style="margin-top:8px">${D.matSources && S.materialsUrl ? '✅ أسعار رسمية تتحدّث تلقائياً:<br>' + D.matSources.map(x => `• ${esc(x.covers)}: <b>${esc(x.name)}</b> (${esc(x.date || '')}) · <a href="${esc(x.url)}" target="_blank" rel="noopener" style="color:var(--accent)">المصدر</a>`).join('<br>') : D.matSource && S.materialsUrl ? `✅ أسعار رسمية من <b>${esc(D.matSource.name)}</b> · أسعار يوم ${esc(D.matSource.date || '')} · <a href="${esc(D.matSource.url)}" target="_blank" rel="noopener" style="color:var(--accent)">المصدر</a> · تتحدّث تلقائياً` : S.materialsUrl ? `مصدر تلقائي متصل · آخر مزامنة ${timeAgo(D.matSync) || '—'}` : 'المصدر: إدخال يدوي — يمكنك ربط مصدر تلقائي من ⚙︎ الإعدادات'}</div>`;
 }
 
 function ruleText(r) {
@@ -619,7 +620,7 @@ function renderDrawer() {
   <div class="field"><label>تحديث البيانات كل</label><select id="sRef" style="max-width:140px">${[5, 10, 15, 30, 60].map(m => `<option value="${m}" ${m === S.refreshMin ? 'selected' : ''}>${m} دقيقة</option>`).join('')}</select></div>
   <div class="field col"><label>🏗️ مصدر أسعار مواد البناء (رابط CSV أو JSON)</label><input type="url" id="sMatUrl" value="${esc(S.materialsUrl)}" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" dir="ltr"></div>
   <div class="btn-row"><button class="btn sm primary" id="sMatOfficial">🇪🇬 استخدام الأسعار الرسمية المصرية</button></div>
-  <div class="help">المصدر الرسمي: <b>بوابة الأسعار المحلية والعالمية التابعة لمجلس الوزراء</b> — أسعار الحديد (عز، بشاي، المصريين، المراكبي، العتال، والمتوسط) والأسمنت الرمادي، تُجمع تلقائياً عدة مرات يومياً. باقي المواد (طوب، رمل، زلط…) أدخلها يدوياً.<br>أو اربط جدولك الخاص: أنشئ جدول Google Sheets بثلاثة أعمدة <code>الاسم, الوحدة, السعر</code> ← ملف ← مشاركة ← <b>النشر على الويب</b> ← اختر صيغة <code>CSV</code> ← انسخ الرابط والصقه هنا. أي تعديل في الجدول (منك أو من موردك) سيظهر على كل أجهزتك.</div>
+  <div class="help">المصدر الرسمي: <b>بوابة الأسعار المحلية والعالمية التابعة لمجلس الوزراء</b> — أسعار الحديد (عز، بشاي، المصريين، المراكبي، العتال، والمتوسط) والأسمنت الرمادي يومياً، و<b>نشرة وزارة الإسكان الشهرية</b> لأسعار الطوب والبلوك والرمل والزلط والجبس. باقي المواد (سيراميك، خشب…) أدخلها يدوياً.<br>أو اربط جدولك الخاص: أنشئ جدول Google Sheets بثلاثة أعمدة <code>الاسم, الوحدة, السعر</code> ← ملف ← مشاركة ← <b>النشر على الويب</b> ← اختر صيغة <code>CSV</code> ← انسخ الرابط والصقه هنا. أي تعديل في الجدول (منك أو من موردك) سيظهر على كل أجهزتك.</div>
 
   <h3>🕌 تنبيهات الصلاة والملخص</h3>
   <div class="field"><label>تذكير قبل الصلاة</label>${sw('sPR', S.prayerRemind)}</div>

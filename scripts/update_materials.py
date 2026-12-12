@@ -55,31 +55,55 @@ def parse(t):
         items.append({"name": name, "unit": "طن", "price": round(price, 2)})
     return items
 
-def main():
+def daily():
     for _id, url, day in latest_articles():
         items = parse(text_of(get(url)))
         if len(items) >= 3:
-            break
-    else:
-        raise SystemExit("تعذر استخراج الأسعار من التقارير الأخيرة")
-    cairo = datetime.now(timezone(timedelta(hours=2)))
-    data = {
-        "source": "بوابة الأسعار المحلية والعالمية — مركز المعلومات ودعم اتخاذ القرار بمجلس الوزراء",
-        "via": "مصراوي",
-        "url": url,
-        "date": day,
-        "updated": cairo.isoformat(timespec="minutes"),
-        "items": items,
-    }
+            for it in items: it["src"] = "daily"
+            return {"source": "بوابة الأسعار المحلية والعالمية — مركز المعلومات ودعم اتخاذ القرار بمجلس الوزراء",
+                    "via": "مصراوي", "url": url, "date": day, "items": items}
+    raise RuntimeError("تعذر استخراج الأسعار من التقارير الأخيرة")
+
+
+def main():
     try:
         old = json.load(open(OUT, encoding="utf-8"))
-        if old.get("items") == items and old.get("date") == day:
-            print("لا تغيير في الأسعار"); return
     except Exception:
-        pass
+        old = {}
+    errors = []
+    # 1) الأسعار اليومية (حديد وأسمنت) — بوابة الأسعار بمجلس الوزراء
+    try:
+        d = daily()
+    except Exception as e:
+        errors.append(f"اليومي: {e}")
+        d = {k: old.get(k) for k in ("source", "via", "url", "date")}
+        d["items"] = [i for i in old.get("items", []) if i.get("src", "daily") == "daily"]
+    # 2) النشرة الشهرية (طوب، بلوك، رمل، زلط، جبس) — وزارة الإسكان
+    try:
+        import os, sys
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import housing_bulletin
+        b = housing_bulletin.fetch(old.get("bulletin"))
+    except Exception as e:
+        errors.append(f"النشرة: {e}")
+        b = old.get("bulletin")
+    items = d["items"] + (b["items"] if b else [])
+    if not items:
+        raise SystemExit("لا توجد بيانات: " + " | ".join(errors))
+    cairo = datetime.now(timezone(timedelta(hours=2)))
+    data = {**d, "items": items, "bulletin": b, "updated": cairo.isoformat(timespec="minutes")}
+    if b:
+        data["sources"] = [
+            {"name": d.get("source"), "via": d.get("via"), "url": d.get("url"), "date": d.get("date"), "covers": "الحديد والأسمنت — يومياً"},
+            {"name": "وزارة الإسكان — الإدارة المركزية لمواد البناء", "url": b["url"], "date": f"نشرة شهر {b.get('month') or ''}", "covers": "الطوب والبلوك والرمل والزلط والجبس — شهرياً"},
+        ]
+    for e in errors: print("⚠️", e)
+    if old.get("items") == items and old.get("date") == data.get("date") and (old.get("bulletin") or {}).get("url") == (b or {}).get("url"):
+        print("لا تغيير في الأسعار"); return
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
-    print(f"تم التحديث ({day}): " + ", ".join(f"{i['name']}={i['price']}" for i in items))
+    print(f"تم التحديث: " + ", ".join(f"{i['name']}={i['price']}" for i in items))
+
 
 if __name__ == "__main__":
     main()

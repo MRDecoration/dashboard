@@ -653,7 +653,9 @@ function renderDrawer() {
   4) اضغط مطولاً على الشاشة الرئيسية ← <b>＋</b> ← Scriptable ← اختر الحجم ← اضغط على الويدجيت ← Script: «لوحتي».<br>
   💻 على الماك (macOS 14 أو أحدث): كليك يمين على سطح المكتب ← «تعديل عناصر الواجهة» ← ستجد ويدجيتات الآيفون، اسحب Scriptable للمكتب.</div>
   <div class="btn-row"><button class="btn sm primary" id="wCopy">📋 نسخ كود ويدجيت الآيفون</button>${navigator.share ? '<button class="btn sm" id="wShare">↗︎ مشاركة الكود</button>' : ''}</div>
-  <div class="help"><b>🤖 الأندرويد والماك (ويدجيت ويب):</b> افتح صفحة الويدجيت ← في Chrome اختر ⋮ ← «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». على الماك تفتح كنافذة صغيرة تقدر تخليها جنب شغلك.</div>
+  <div class="help"><b>🤖 الأندرويد — ويدجيت حقيقي:</b> حمّل تطبيق «لوحتي» وثبّته (اسمح بالتثبيت من مصادر غير معروفة لو طلب)، افتحه مرة واضبط إعداداتك داخله، ثم اضغط مطولاً على الشاشة الرئيسية ← الأدوات (Widgets) ← «لوحتي».</div>
+  <div class="btn-row"><a class="btn sm primary" href="https://github.com/MRDecoration/dashboard/releases/latest/download/Lawhati.apk">⬇︎ تحميل تطبيق الأندرويد (APK)</a></div>
+  <div class="help"><b>🌐 ويدجيت ويب (أي جهاز):</b> افتح صفحة الويدجيت ← في Chrome اختر ⋮ ← «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». على الماك تفتح كنافذة صغيرة تقدر تخليها جنب شغلك.</div>
   <div class="btn-row"><a class="btn sm" href="widget.html" target="_blank" rel="noopener">🪟 فتح صفحة الويدجيت</a></div>
   <div class="help">بعد تغيير العملة أو المدينة أو الأسعار اليدوية، انسخ كود الآيفون من جديد والصقه مكان القديم في Scriptable.</div>
 

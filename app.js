@@ -61,11 +61,12 @@ const PRESETS = [
   { n: 'رملي', theme: 'light', bg: ['#fef3c7', '#fde68a', '#fed7aa'], accent: '#d97706' },
 ];
 
+const OFFICIAL_MATS = 'materials.json'; // أسعار رسمية يومية من بوابة الأسعار بمجلس الوزراء (يحدّثها GitHub تلقائياً)
 const DEF = {
   theme: 'dark', bg: PRESETS[0].bg, accent: PRESETS[0].accent, alpha: .14, blur: 20, radius: 22, digits: 'latn',
   currency: Z[0], watch: ['USD', 'EUR', 'GBP', 'SAR', 'AED', 'KWD'].filter(c => c !== Z[0]),
   city: { name: Z[2], lat: Z[3], lon: Z[4] }, method: Z[1], goldPremium: 0,
-  refreshMin: 15, materialsUrl: '',
+  refreshMin: 15, materialsUrl: Z[0] === 'EGP' ? OFFICIAL_MATS : '',
   notif: false, ntfy: '', ntfyServer: 'https://ntfy.sh',
   ejs: { service: '', template: '', key: '', to: '' }, emailAlerts: false,
   dailyOn: false, dailyTime: '08:00', dailyEmail: true, dailyNtfy: true,
@@ -73,6 +74,7 @@ const DEF = {
 };
 let S = { ...DEF, ...store.get('settings', {}) };
 S.ejs = { ...DEF.ejs, ...(S.ejs || {}) };
+if (S.currency === 'EGP' && !S.materialsUrl && !store.get('officialMigrated')) { S.materialsUrl = OFFICIAL_MATS; store.set('officialMigrated', 1); store.set('settings', S); }
 const saveS = () => store.set('settings', S);
 
 let D = store.get('data', {});           // fx, gold, weather, prayer, prev, last, hist
@@ -196,8 +198,12 @@ async function loadMaterials() {
   const txt = await r.text(); let items = [];
   try {
     const j = JSON.parse(txt); const arr = Array.isArray(j) ? j : (j.items || j.materials || []);
+    D.matSource = j.source ? { name: j.source, via: j.via, url: j.url, date: j.date } : null;
+    // عند ربط المصدر الرسمي: احذف أمثلة الحديد والأسمنت التجريبية لأن الأسعار الحقيقية ستحل محلها
+    if (j.source) M = M.filter(m => !(m.demo && /حديد|أسمنت/.test(m.name)));
     items = arr.map(o => ({ name: o.name ?? o['الاسم'] ?? o['المادة'], unit: o.unit ?? o['الوحدة'] ?? '', price: toNum(o.price ?? o['السعر']) }));
   } catch {
+    D.matSource = null;
     const rows = parseCSV(txt);
     if (rows.length && toNum(rows[0][rows[0].length - 1]) == null && toNum(rows[0][1]) == null) rows.shift(); // header
     items = rows.map(r => r.length >= 3 ? { name: r[0], unit: r[1], price: toNum(r[2]) } : { name: r[0], unit: '', price: toNum(r[1]) });
@@ -212,6 +218,7 @@ async function loadMaterials() {
     m.demo = false; m.src = 'sheet'; n++;
   }
   if (!n) throw new Error('لم يتم العثور على بيانات صالحة');
+  if (D.matSource) { const names = items.map(i => String(i.name).trim()); M.sort((a, b) => { const ia = names.indexOf(a.name.trim()), ib = names.indexOf(b.name.trim()); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib); }); }
   D.matSync = Date.now(); saveM();
 }
 function setMatPrice(m, p) {
@@ -357,14 +364,14 @@ function renderMaterials() {
     ${anyDemo ? `<div class="help" style="margin:0 0 8px">⚠️ الأسعار المعلّمة «تجريبي» أمثلة فقط — عدّلها، أو اربط جدول Google Sheets من الإعدادات ليتم تحديثها تلقائياً.</div>` : ''}
     <div class="tbl-wrap"><table><thead><tr><th>المادة</th><th>الوحدة</th><th>السعر (${cur})</th><th>التغير</th><th>الاتجاه</th><th></th></tr></thead><tbody>
     ${M.map(m => `<tr>
-      <td><b>${esc(m.name)}</b>${m.demo ? '<span class="badge">تجريبي</span>' : m.src === 'sheet' ? '<span class="badge sheet">تلقائي</span>' : ''}</td>
+      <td><b>${esc(m.name)}</b>${m.demo ? '<span class="badge">تجريبي</span>' : m.src === 'sheet' ? `<span class="badge sheet">${D.matSource ? '🇪🇬 رسمي' : 'تلقائي'}</span>` : ''}</td>
       <td class="muted">${esc(m.unit)}</td>
       <td><b class="num">${m.price == null ? '<span class="muted">أدخل السعر</span>' : nf(m.price, 2)}</b></td>
       <td>${chg(m.price, m.prev)}</td>
       <td>${spark(m.hist, 'mini', 90, 28)}</td>
       <td><div class="tact"><button title="تعديل" data-act="mat-edit" data-id="${m.id}">✎</button><button title="حذف" data-act="mat-del" data-id="${m.id}">🗑</button></div></td>
     </tr>`).join('')}</tbody></table></div>
-    <div class="sub small" style="margin-top:8px">${S.materialsUrl ? `مصدر تلقائي متصل · آخر مزامنة ${timeAgo(D.matSync) || '—'}` : 'المصدر: إدخال يدوي — يمكنك ربط جدول Google Sheets من ⚙︎ الإعدادات'}</div>`;
+    <div class="sub small" style="margin-top:8px">${D.matSource && S.materialsUrl ? `✅ أسعار رسمية من <b>${esc(D.matSource.name)}</b> · أسعار يوم ${esc(D.matSource.date || '')} · <a href="${esc(D.matSource.url)}" target="_blank" rel="noopener" style="color:var(--accent)">المصدر</a> · تتحدّث تلقائياً` : S.materialsUrl ? `مصدر تلقائي متصل · آخر مزامنة ${timeAgo(D.matSync) || '—'}` : 'المصدر: إدخال يدوي — يمكنك ربط مصدر تلقائي من ⚙︎ الإعدادات'}</div>`;
 }
 
 function ruleText(r) {
@@ -611,7 +618,8 @@ function renderDrawer() {
   <h3>🔄 التحديث التلقائي</h3>
   <div class="field"><label>تحديث البيانات كل</label><select id="sRef" style="max-width:140px">${[5, 10, 15, 30, 60].map(m => `<option value="${m}" ${m === S.refreshMin ? 'selected' : ''}>${m} دقيقة</option>`).join('')}</select></div>
   <div class="field col"><label>🏗️ مصدر أسعار مواد البناء (رابط CSV أو JSON)</label><input type="url" id="sMatUrl" value="${esc(S.materialsUrl)}" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" dir="ltr"></div>
-  <div class="help">لتحديث أسعار مواد البناء تلقائياً: أنشئ جدول Google Sheets بثلاثة أعمدة <code>الاسم, الوحدة, السعر</code> ← ملف ← مشاركة ← <b>النشر على الويب</b> ← اختر صيغة <code>CSV</code> ← انسخ الرابط والصقه هنا. أي تعديل في الجدول (منك أو من موردك) سيظهر على كل أجهزتك.</div>
+  <div class="btn-row"><button class="btn sm primary" id="sMatOfficial">🇪🇬 استخدام الأسعار الرسمية المصرية</button></div>
+  <div class="help">المصدر الرسمي: <b>بوابة الأسعار المحلية والعالمية التابعة لمجلس الوزراء</b> — أسعار الحديد (عز، بشاي، المصريين، المراكبي، العتال، والمتوسط) والأسمنت الرمادي، تُجمع تلقائياً عدة مرات يومياً. باقي المواد (طوب، رمل، زلط…) أدخلها يدوياً.<br>أو اربط جدولك الخاص: أنشئ جدول Google Sheets بثلاثة أعمدة <code>الاسم, الوحدة, السعر</code> ← ملف ← مشاركة ← <b>النشر على الويب</b> ← اختر صيغة <code>CSV</code> ← انسخ الرابط والصقه هنا. أي تعديل في الجدول (منك أو من موردك) سيظهر على كل أجهزتك.</div>
 
   <h3>🕌 تنبيهات الصلاة والملخص</h3>
   <div class="field"><label>تذكير قبل الصلاة</label>${sw('sPR', S.prayerRemind)}</div>
@@ -697,6 +705,7 @@ function renderDrawer() {
   $('#sMethod').onchange = e => { S.method = +e.target.value; saveS(); loadPrayer().then(() => { saveD(); renderPrayer(); }); };
   $('#sPrem').onchange = e => { S.goldPremium = toNum(e.target.value) || 0; saveS(); renderGold(); renderAlerts(); };
   $('#sRef').onchange = e => { S.refreshMin = +e.target.value; saveS(); };
+  $('#sMatOfficial').onclick = () => { $('#sMatUrl').value = OFFICIAL_MATS; $('#sMatUrl').dispatchEvent(new Event('change')); };
   $('#sMatUrl').onchange = async e => {
     S.materialsUrl = e.target.value.trim(); saveS();
     if (S.materialsUrl) try { await loadMaterials(); renderMaterials(); renderAlerts(); toast('تم ربط مصدر الأسعار ✓'); } catch (er) { toast('تعذّر قراءة الرابط', 'تأكد أن الجدول منشور بصيغة CSV — ' + er.message); }
@@ -733,7 +742,7 @@ function renderDrawer() {
     if (!tpl) return null;
     const cfg = {
       url: location.href.split(/[?#]/)[0].replace(/index\.html$/, ''), currency: S.currency, watch: S.watch.filter(c => c !== S.currency),
-      city: S.city.name, lat: S.city.lat, lon: S.city.lon, method: S.method, goldPremium: +S.goldPremium || 0, materialsUrl: S.materialsUrl,
+      city: S.city.name, lat: S.city.lat, lon: S.city.lon, method: S.method, goldPremium: +S.goldPremium || 0, materialsUrl: S.materialsUrl ? new URL(S.materialsUrl, location.href).href : '',
       materials: M.filter(m => m.price != null && !m.demo).map(m => ({ name: m.name, unit: m.unit, price: m.price })),
       theme: S.theme, bg: S.bg, accent: S.accent, alpha: S.alpha, radius: S.radius,
     };

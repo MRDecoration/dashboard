@@ -86,7 +86,8 @@ object Data {
             d.put("pr", j.getJSONObject("data").getJSONObject("timings")); d.put("prDay", ds); ok++
         }
         if (s.materialsUrl.isNotBlank()) runCatching {
-            val m = parseMaterials(http(s.materialsUrl))
+            val u = if (s.materialsUrl.startsWith("http")) s.materialsUrl else DASH_URL + s.materialsUrl.removePrefix("./").removePrefix("/")
+            val m = parseMaterials(http(u))
             if (m.length() > 0) d.put("mats", m)
         } else d.remove("mats")
         if (ok == 0) throw IllegalStateException("offline")

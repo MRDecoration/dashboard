@@ -30,6 +30,7 @@ async function load() {
   ];
   if (CFG.materialsUrl) jobs.push((async () => {
     const r = new Request(CFG.materialsUrl); r.timeoutInterval = 20; const txt = await r.loadString();
+    try { const j = JSON.parse(txt); const arr = Array.isArray(j) ? j : (j.items || []); const it = arr.filter(x => x.name && x.price != null).map(x => ({ name: x.name, unit: x.unit || '', price: Number(x.price) })); if (it.length) { D.mats = it; return; } } catch (e) { }
     const rows = txt.split(/\r?\n/).map(l => l.split(',').map(x => x.replace(/^"|"$/g, '').trim())).filter(r => r[0]);
     const num = s => { const n = parseFloat(String(s).replace(/[^\d.]/g, '')); return isNaN(n) ? null : n; };
     const items = rows.map(r => r.length >= 3 ? { name: r[0], unit: r[1], price: num(r.slice(2).join('')) } : { name: r[0], unit: '', price: num(r[1]) }).filter(x => x.price != null);

@@ -203,3 +203,6 @@ input[type=color]{width:42px;height:36px;border:1px solid var(--line);border-rad
 .toast b{display:block}
 
 .foot{max-width:1400px;margin:18px auto 0;text-align:center;font-size:.72rem}
+.field label.switch{flex:none}
+.d-head{background:inherit;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);margin:0 -18px;padding:6px 18px 10px}
+.drawer h3{scroll-margin-top:70px}

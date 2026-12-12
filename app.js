@@ -374,7 +374,8 @@ function ruleText(r) {
 function renderAlerts() {
   const el = $('#cardAlerts');
   el.innerHTML = `<div class="card-h"><h2><span class="ic">🔔</span>التنبيهات</h2>
-    <span class="sub">${S.notif ? '🔔 إشعارات الجهاز' : ''} ${S.ntfy ? '📱 الموبايل' : ''} ${S.emailAlerts ? '✉︎ الإيميل' : ''}</span></div>
+    <div class="btn-row" style="margin:0;align-items:center"><span class="sub">${S.notif ? '🔔 الجهاز' : ''} ${S.ntfy ? '📱 الموبايل' : ''} ${S.emailAlerts && S.ejs.to ? '✉︎ ' + esc(S.ejs.to) : ''}</span>
+    <button class="btn sm${S.emailAlerts && S.ejs.to ? '' : ' primary'}" data-act="email-setup">✉︎ ${S.emailAlerts && S.ejs.to ? 'إعدادات الإيميل' : 'تفعيل التنبيهات على الإيميل'}</button></div></div>
     <div class="alerts-grid"><div>
       <div class="sub" style="margin-bottom:6px">قواعد التنبيه</div>
       ${R.map(r => `<div class="rule"><label class="switch"><input type="checkbox" data-act="rule-tog" data-id="${r.id}" ${r.on ? 'checked' : ''}><span></span></label>
@@ -430,9 +431,17 @@ async function ntfy(title, message) {
   const r = await fetch((S.ntfyServer || 'https://ntfy.sh').replace(/\/$/, ''), { method: 'POST', body: JSON.stringify({ topic: S.ntfy, title, message, priority: 4 }) });
   if (!r.ok) throw new Error('ntfy ' + r.status);
 }
+const validEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v || '');
 async function sendEmail(subject, message) {
   const e = S.ejs;
-  if (!e.service || !e.template || !e.key || !e.to) throw new Error('إعدادات الإيميل غير مكتملة');
+  if (!validEmail(e.to)) throw new Error('اكتب بريدك الإلكتروني في الإعدادات أولاً');
+  if (!e.service || !e.template || !e.key) {
+    // الطريقة السهلة: إرسال الإيميل عبر ntfy.sh (مجاني، بدون حساب، حد أقصى ~16 رسالة يومياً)
+    if (!S.mailTopic) { S.mailTopic = 'dash-mail-' + uid() + uid(); saveS(); }
+    const r = await fetch((S.ntfyServer || 'https://ntfy.sh').replace(/\/$/, ''), { method: 'POST', body: JSON.stringify({ topic: S.mailTopic, title: subject, message, email: e.to }) });
+    if (!r.ok) { let m = ''; try { m = (await r.json()).error || ''; } catch { } throw new Error(r.status === 429 ? 'تم تجاوز الحد اليومي لعدد الإيميلات، حاول غداً' : 'تعذّر الإرسال ' + r.status + ' ' + m); }
+    return;
+  }
   const r = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ service_id: e.service, template_id: e.template, user_id: e.key, template_params: { to_email: e.to, subject, message } })
@@ -531,6 +540,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act, id = b.dataset.id;
   if (a === 'mat-add') editMaterial(null);
+  if (a === 'email-setup') { openDrawer(); setTimeout(() => { $('#secEmail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); $('#eTo')?.focus({ preventScroll: true }); }, 380); }
   if (a === 'mat-edit') editMaterial(id);
   if (a === 'mat-del') { const m = M.find(x => x.id === id); if (m && confirm(`حذف «${m.name}»؟`)) { M = M.filter(x => x.id !== id); R = R.filter(r => r.metric !== 'mat:' + id); saveM(); saveR(); renderMaterials(); renderAlerts(); } }
   if (a === 'mat-sync') {
@@ -553,7 +563,7 @@ $('#btnSummary').onclick = () => {
   const s = summary();
   modal(`<h3>✉︎ إرسال ملخص اليوم</h3><div class="menu-list">
     <button class="btn" id="smMail">📧 فتح تطبيق البريد (Mail / Gmail)</button>
-    <button class="btn" id="smEjs">🚀 إرسال مباشر للإيميل المحفوظ ${S.ejs.to ? '(' + esc(S.ejs.to) + ')' : ''}</button>
+    <button class="btn" id="smEjs">🚀 إرسال مباشر لإيميلك ${S.ejs.to ? '(' + esc(S.ejs.to) + ')' : '— أضفه من الإعدادات'}</button>
     <button class="btn" id="smNtfy">📱 إرسال إشعار للموبايل</button>
     ${navigator.share ? '<button class="btn" id="smShare">↗︎ مشاركة (واتساب، رسائل…)</button>' : ''}
     <button class="btn" id="smCopy">📋 نسخ النص</button></div>
@@ -622,14 +632,18 @@ function renderDrawer() {
   <div class="field"><label>الخادم</label><input type="url" id="sNtfyS" value="${esc(S.ntfyServer)}" dir="ltr" style="flex:1.4"></div>
   <div class="btn-row"><button class="btn sm" id="nTestM">إرسال تجربة للموبايل</button></div>
 
-  <h3>✉︎ الربط بالإيميل (EmailJS)</h3>
-  <div class="help">أنشئ حساباً مجانياً على <b>emailjs.com</b> ← اربط Gmail أو Outlook (Email Services) ← أنشئ قالباً (Email Template) يحتوي: To = <code>{{to_email}}</code>، Subject = <code>{{subject}}</code>، Content = <code>{{message}}</code> ← انسخ المعرّفات هنا. بدون ذلك يمكنك دائماً استخدام زر ✉︎ لفتح تطبيق البريد.</div>
-  <div class="field"><label>بريدك الإلكتروني</label><input type="email" id="eTo" value="${esc(S.ejs.to)}" dir="ltr" style="flex:1.4"></div>
+  <h3 id="secEmail">✉︎ التنبيهات على الإيميل</h3>
+  <div class="help">اكتب إيميلك واضغط «حفظ وتجربة» — هتوصلك رسالة تجربة خلال دقيقة (راجع مجلد Spam أول مرة). مجاناً وبدون أي حساب إضافي، بحد أقصى حوالي 16 إيميل في اليوم.</div>
+  <div class="field"><label>بريدك الإلكتروني</label><input type="email" id="eTo" value="${esc(S.ejs.to)}" dir="ltr" placeholder="name@gmail.com" style="flex:1.4" autocomplete="email"></div>
+  <div class="btn-row"><button class="btn sm primary" id="eTest">💾 حفظ وتجربة</button></div>
+  <div class="field"><label>إرسال تنبيهات الأسعار بالإيميل</label>${sw('eAl', S.emailAlerts)}</div>
+  <div class="field"><label>إرسال الملخص اليومي بالإيميل</label>${sw('sDE2', S.dailyEmail && S.dailyOn)}</div>
+  <details style="margin-top:6px"><summary class="small muted" style="cursor:pointer">إعداد متقدم: الإرسال من بريدك عبر EmailJS (بدون حد يومي)</summary>
+  <div class="help" style="margin-top:8px">أنشئ حساباً مجانياً على <b>emailjs.com</b> ← اربط Gmail أو Outlook ← أنشئ قالباً يحتوي: To = <code>{{to_email}}</code>، Subject = <code>{{subject}}</code>، Content = <code>{{message}}</code> ← انسخ المعرّفات هنا. لو تركتها فارغة يُستخدم الإرسال المجاني.</div>
   <div class="field"><label>Service ID</label><input type="text" id="eSvc" value="${esc(S.ejs.service)}" dir="ltr" style="flex:1.4"></div>
   <div class="field"><label>Template ID</label><input type="text" id="eTpl" value="${esc(S.ejs.template)}" dir="ltr" style="flex:1.4"></div>
   <div class="field"><label>Public Key</label><input type="text" id="eKey" value="${esc(S.ejs.key)}" dir="ltr" style="flex:1.4"></div>
-  <div class="field"><label>إرسال تنبيهات الأسعار بالإيميل</label>${sw('eAl', S.emailAlerts)}</div>
-  <div class="btn-row"><button class="btn sm" id="eTest">إرسال إيميل تجربة</button></div>
+  </details>
 
   <h3>💾 النسخ الاحتياطي والنقل بين الأجهزة</h3>
   <div class="help">صدّر إعداداتك ومواد البناء والتنبيهات من الماك واستوردها على الموبايل.</div>
@@ -678,7 +692,8 @@ function renderDrawer() {
   bind('sPR', v => S.prayerRemind = v); bind('sPB', v => S.prayerBefore = Math.max(1, +v || 10)); bind('sPA', v => S.prayerAdhan = v);
   bind('sDO', v => S.dailyOn = v); bind('sDT', v => { S.dailyTime = v; store.set('dailySent', null); }); bind('sDE', v => S.dailyEmail = v); bind('sDN', v => S.dailyNtfy = v);
   bind('sNtfy', v => S.ntfy = v.trim()); bind('sNtfyS', v => S.ntfyServer = v.trim() || 'https://ntfy.sh');
-  bind('eTo', v => S.ejs.to = v.trim()); bind('eSvc', v => S.ejs.service = v.trim()); bind('eTpl', v => S.ejs.template = v.trim()); bind('eKey', v => S.ejs.key = v.trim()); bind('eAl', v => S.emailAlerts = v);
+  bind('eTo', v => { S.ejs.to = v.trim(); if (validEmail(S.ejs.to) && !store.get('emailSetOnce')) { S.emailAlerts = true; store.set('emailSetOnce', 1); renderDrawer(); } });
+  bind('sDE2', v => { S.dailyEmail = v; if (v) S.dailyOn = true; renderDrawer(); }); bind('eSvc', v => S.ejs.service = v.trim()); bind('eTpl', v => S.ejs.template = v.trim()); bind('eKey', v => S.ejs.key = v.trim()); bind('eAl', v => S.emailAlerts = v);
 
   $('#nEnable').onclick = async () => {
     if (!('Notification' in window)) return toast('المتصفح لا يدعم الإشعارات', 'على الآيفون: أضف التطبيق للشاشة الرئيسية أولاً');
@@ -688,7 +703,16 @@ function renderDrawer() {
   $('#nTest').onclick = () => { if (!S.notif) return toast('فعّل الإشعارات أولاً'); localNotify('🔔 تجربة', 'الإشعارات تعمل بنجاح'); };
   $('#nGen').onclick = () => { S.ntfy = 'dash-' + uid() + uid(); $('#sNtfy').value = S.ntfy; saveS(); renderAlerts(); toast('تم توليد اسم قناة', 'اشترك بنفس الاسم في تطبيق ntfy'); };
   $('#nTestM').onclick = async () => { try { await ntfy('🔔 تجربة من لوحة المتابعة', 'إشعارات الموبايل تعمل بنجاح ✓'); toast('تم الإرسال ✓', 'تحقق من تطبيق ntfy على موبايلك'); } catch (er) { toast('تعذّر الإرسال', er.message); } };
-  $('#eTest').onclick = async () => { try { await sendEmail('تجربة — لوحة المتابعة', summary()); toast('تم إرسال الإيميل ✓'); } catch (er) { toast('تعذّر إرسال الإيميل', er.message); } };
+  $('#eTest').onclick = async () => {
+    S.ejs.to = $('#eTo').value.trim();
+    if (!validEmail(S.ejs.to)) return toast('اكتب بريداً إلكترونياً صحيحاً');
+    if (!store.get('emailSetOnce')) { S.emailAlerts = true; store.set('emailSetOnce', 1); }
+    saveS(); renderAlerts();
+    const b = $('#eTest'); b.disabled = true; b.textContent = 'جارٍ الإرسال…';
+    try { await sendEmail('✅ تم تفعيل تنبيهات الإيميل — لوحة المتابعة', 'من الآن ستصلك تنبيهات الأسعار على هذا البريد.\n\n' + summary()); toast('تم إرسال إيميل التجربة ✓', 'راجع بريدك (وأيضاً مجلد Spam)'); }
+    catch (er) { toast('تعذّر إرسال الإيميل', er.message); }
+    b.disabled = false; b.textContent = '💾 حفظ وتجربة'; renderDrawer();
+  };
   $('#bExp').onclick = () => {
     const blob = new Blob([JSON.stringify({ v: 1, settings: S, materials: M, rules: R }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `dashboard-backup-${ymd()}.json`; a.click();

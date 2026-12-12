@@ -1,2 +1,7 @@
 .claude/
 .DS_Store
+android-signing/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties

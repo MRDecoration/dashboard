@@ -417,7 +417,11 @@ class DashWidget : AppWidgetProvider() {
         private fun materials(c: Context, d: JSONObject): List<JSONObject> {
             val arr: JSONArray = d.optJSONArray("mats") ?: runCatching { JSONArray(Data.prefs(c).getString("materials", null) ?: "[]") }.getOrDefault(JSONArray())
             val l = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.filter { !it.optDouble("price", Double.NaN).isNaN() && !it.optBoolean("demo", false) }
-            return l.sortedBy { if (it.optString("src") == "daily") 0 else if (it.optString("src") == "bulletin") 1 else 2 }
+            // متوسط الحديد والأسمنت أولاً، ثم نشرة الإسكان (طوب/رمل/زلط)، ثم باقي أنواع الحديد، ثم اليدوي
+            return l.sortedBy {
+                val src = it.optString("src")
+                if (src == "daily" && Regex("متوسط|أسمنت").containsMatchIn(it.optString("name"))) 0 else if (src == "bulletin") 1 else if (src == "daily") 2 else 3
+            }
         }
 
         private fun miniTile(p: Pen, x: Float, y: Float, w: Float, h: Float, icon: String, label: String, value: String, sub: String, chg: Double, ser: List<Double>) {

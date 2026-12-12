@@ -671,7 +671,7 @@ function renderDrawer() {
     <div class="field col"><label>استدارة الحواف: <b id="vWgRad">${S.wg.radius}px</b></label><input type="range" id="rWgRad" min="6" max="34" value="${S.wg.radius}"></div>
   </div>
   <div class="field"><label>شكل الخلفية</label><select id="wgStyle"><option value="gradient" ${S.wg.style === 'gradient' ? 'selected' : ''}>تدرّج</option><option value="mesh" ${S.wg.style === 'mesh' ? 'selected' : ''}>تدرّج ناعم متعدد</option><option value="solid" ${S.wg.style === 'solid' ? 'selected' : ''}>لون واحد</option></select></div>
-  <div class="field col"><label>عتامة الخلفية (أقل = تظهر خلفية الشاشة من وراها): <b id="vWgOp">${Math.round(S.wg.opacity * 100)}%</b></label><input type="range" id="rWgOp" min="0" max="100" value="${Math.round(S.wg.opacity * 100)}"></div>
+  <div class="field col"><label>عتامة الخلفية — للأندرويد (أقل = تظهر خلفية الشاشة من وراها): <b id="vWgOp">${Math.round(S.wg.opacity * 100)}%</b></label><input type="range" id="rWgOp" min="0" max="100" value="${Math.round(S.wg.opacity * 100)}"></div>
   <div class="field"><label>توهّج اللون الرئيسي</label>${sw('wgGlow', S.wg.glow)}</div>
   <div class="field"><label>إظهار مواد البناء (في الحجم الكبير)</label>${sw('wgMats', S.wg.mats)}</div>
   <div class="help">الألوان تتطبّق على ويدجيت الأندرويد فوراً لما تفتح تطبيق «لوحتي» (حدّثه لآخر نسخة من الزرار تحت)، وعلى الآيفون بعد ما تنسخ الكود من جديد. كبّر الويدجيت على الشاشة الرئيسية عشان تظهر الصلوات والعملات ومواد البناء والتوقعات.</div>
@@ -766,6 +766,7 @@ function renderDrawer() {
       city: S.city.name, lat: S.city.lat, lon: S.city.lon, method: S.method, goldPremium: +S.goldPremium || 0, materialsUrl: S.materialsUrl ? new URL(S.materialsUrl, location.href).href : '',
       materials: M.filter(m => m.price != null && !m.demo).map(m => ({ name: m.name, unit: m.unit, price: m.price })),
       theme: wgEff().theme, bg: wgEff().bg, accent: wgEff().accent, alpha: wgEff().tile, radius: wgEff().radius,
+      style: S.wg.style, glow: S.wg.glow, mats: S.wg.mats, digits: S.digits,
     };
     return tpl.replace('__CFG__', JSON.stringify(cfg, null, 2));
   };

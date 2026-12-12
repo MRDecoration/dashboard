@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ويدجيت لوحتي</title>
+<meta name="theme-color" content="#0f2027">
+<link rel="manifest" href="widget.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ويدجيت">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=4">
+<style>
+  body{padding:calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 10px);display:flex;flex-direction:column;gap:10px;max-width:520px;margin:0 auto}
+  .w-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .w-tile{padding:12px 14px;cursor:pointer;min-width:0}
+  .w-tile .k{font-size:.75rem;color:var(--muted);display:flex;justify-content:space-between;gap:6px}
+  .w-tile .v{font-size:1.55rem;font-weight:800;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .w-tile .s{font-size:.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .acc{color:var(--accent)}
+  .w-mats{padding:10px 14px}
+  .w-mats .r{display:flex;justify-content:space-between;font-size:.85rem;padding:4px 0;border-bottom:1px solid var(--line)}
+  .w-mats .r:last-child{border:0}
+  .w-foot{display:flex;justify-content:space-between;align-items:center;font-size:.7rem;color:var(--muted);padding:0 4px}
+  .w-foot a{color:var(--accent);text-decoration:none;font-weight:700}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span></div>
+<div class="w-grid">
+  <div class="glass w-tile" id="tGold"><div class="k"><span>🪙 ذهب عيار 21</span><span id="gChg"></span></div><div class="v num" id="gV">—</div><div class="s" id="gS"></div></div>
+  <div class="glass w-tile" id="tFx"><div class="k"><span>💱 <span id="fxN"></span></span></div><div class="v num" id="fxV">—</div><div class="s" id="fxS"></div></div>
+  <div class="glass w-tile" id="tWx"><div class="k"><span>🌡️ <span id="city"></span></span></div><div class="v"><span class="num" id="wxV">—</span> <span id="wxI"></span></div><div class="s" id="wxS"></div></div>
+  <div class="glass w-tile" id="tPr"><div class="k"><span>🕌 <span id="prN">الصلاة القادمة</span></span><span id="prT"></span></div><div class="v num acc" id="prC">--:--:--</div><div class="s" id="prS"></div></div>
+</div>
+<div class="glass w-mats" id="mats"></div>
+<div class="w-foot"><span id="upd">جارٍ التحميل…</span><a href="./">فتح اللوحة الكاملة ←</a></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const get = (k, d) => { try { const v = localStorage.getItem('dash_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const DEFZ = { 'Asia/Riyadh': ['SAR', 4, 'الرياض', 24.7136, 46.6753], 'Asia/Dubai': ['AED', 16, 'دبي', 25.2048, 55.2708], 'Asia/Kuwait': ['KWD', 9, 'الكويت', 29.3759, 47.9774] }[zone] || ['EGP', 5, 'القاهرة', 30.0444, 31.2357];
+const S = Object.assign({ theme: 'dark', bg: ['#0f2027', '#203a43', '#2c5364'], accent: '#38bdf8', alpha: .14, blur: 20, radius: 22, currency: DEFZ[0], watch: ['USD'], city: { name: DEFZ[2], lat: DEFZ[3], lon: DEFZ[4] }, method: DEFZ[1], goldPremium: 0, digits: 'latn', materialsUrl: '' }, get('settings', {}));
+const OZ = 31.1034768;
+const NAMES = { USD: 'الدولار', EUR: 'اليورو', GBP: 'الإسترليني', SAR: 'الريال السعودي', AED: 'الدرهم', KWD: 'الدينار الكويتي', QAR: 'الريال القطري', EGP: 'الجنيه', JOD: 'الدينار الأردني', TRY: 'الليرة', CNY: 'اليوان', BHD: 'الدينار البحريني', OMR: 'الريال العماني' };
+const PR = [['Fajr', 'الفجر'], ['Dhuhr', 'الظهر'], ['Asr', 'العصر'], ['Maghrib', 'المغرب'], ['Isha', 'العشاء']];
+const WX = { 0: '☀️', 1: '🌤️', 2: '⛅', 3: '☁️', 45: '🌫️', 48: '🌫️', 51: '🌦️', 53: '🌦️', 55: '🌧️', 61: '🌦️', 63: '🌧️', 65: '🌧️', 71: '🌨️', 73: '❄️', 75: '❄️', 80: '🌦️', 81: '🌧️', 82: '⛈️', 95: '⛈️', 96: '⛈️', 99: '⛈️' };
+const LOC = S.digits === 'arab' ? 'ar-EG' : 'en-US';
+const nf = (v, d = 0) => v == null || isNaN(v) ? '—' : new Intl.NumberFormat(LOC, { maximumFractionDigits: d }).format(v);
+const smart = v => v == null ? '—' : nf(v, v >= 1000 ? 0 : v >= 10 ? 2 : 4);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const t12 = hm => { let [h, m] = hm.slice(0, 5).split(':').map(Number); const ap = h < 12 ? 'ص' : 'م'; h = h % 12 || 12; return `${nf(h)}:${String(m).padStart(2, '0')} ${ap}`; };
+
+// المظهر من إعدادات اللوحة
+const st = document.documentElement.style; document.documentElement.dataset.theme = S.theme;
+[['--bg1', S.bg[0]], ['--bg2', S.bg[1]], ['--bg3', S.bg[2]], ['--accent', S.accent], ['--alpha', S.alpha], ['--blur', S.blur + 'px'], ['--radius', S.radius + 'px']].forEach(([k, v]) => st.setProperty(k, v));
+$('meta[name=theme-color]').content = S.bg[0];
+document.querySelectorAll('.w-tile,.w-mats').forEach(e => e.onclick = () => location.href = './');
+
+let D = get('widget', {});
+const j = u => fetch(u).then(r => { if (!r.ok) throw 0; return r.json(); });
+async function refresh() {
+  const d = new Date(), ds = `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+  await Promise.allSettled([
+    j('https://open.er-api.com/v6/latest/USD').then(x => D.rates = x.rates),
+    j('https://api.gold-api.com/price/XAU').then(x => { if (D.xau && D.xauDay !== ds) D.xauPrev = D.xau; D.xau = x.price; D.xauDay = ds; }),
+    j(`https://api.open-meteo.com/v1/forecast?latitude=${S.city.lat}&longitude=${S.city.lon}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`).then(x => D.wx = x),
+    j(`https://api.aladhan.com/v1/timings/${ds}?latitude=${S.city.lat}&longitude=${S.city.lon}&method=${S.method}`).then(x => D.pr = x.data.timings),
+  ]);
+  D.t = Date.now(); localStorage.setItem('dash_widget', JSON.stringify(D)); render();
+}
+function nextPrayer() {
+  if (!D.pr) return null; const now = new Date();
+  for (const [k, n] of PR) { const [h, m] = D.pr[k].slice(0, 5).split(':').map(Number); const t = new Date(); t.setHours(h, m, 0, 0); if (t > now) return { n, t, hm: D.pr[k] }; }
+  const [h, m] = D.pr.Fajr.slice(0, 5).split(':').map(Number); const t = new Date(); t.setDate(t.getDate() + 1); t.setHours(h, m, 0, 0); return { n: 'الفجر', t, hm: D.pr.Fajr };
+}
+function render() {
+  const usdL = D.rates?.[S.currency];
+  const g = k => D.xau && usdL ? D.xau / OZ * usdL * k / 24 * (1 + (+S.goldPremium || 0) / 100) : null;
+  $('#gV').textContent = nf(g(21)); $('#gS').textContent = `${S.currency}/جم · عيار 24: ${nf(g(24))}`;
+  if (D.xau && D.xauPrev) { const p = (D.xau - D.xauPrev) / D.xauPrev * 100; $('#gChg').innerHTML = `<span class="chg ${p >= 0 ? 'up' : 'down'}"><span class="num">${p >= 0 ? '▲' : '▼'}${nf(Math.abs(p), 2)}%</span></span>`; }
+  const watch = (S.watch || ['USD']).filter(c => c !== S.currency);
+  const c0 = watch[0] || 'USD', rate = c => D.rates?.[c] && usdL ? usdL / D.rates[c] : null;
+  $('#fxN').textContent = NAMES[c0] || c0; $('#fxV').textContent = smart(rate(c0));
+  $('#fxS').textContent = watch.slice(1, 3).map(c => `${NAMES[c] || c}: ${smart(rate(c))}`).join(' · ');
+  $('#city').textContent = S.city.name;
+  const w = D.wx?.current;
+  if (w) { $('#wxV').textContent = nf(w.temperature_2m) + '°'; $('#wxI').textContent = w.is_day === 0 && w.weather_code <= 1 ? '🌙' : (WX[w.weather_code] || '🌡️'); $('#wxS').textContent = `العظمى ${nf(D.wx.daily.temperature_2m_max[0])}° · الصغرى ${nf(D.wx.daily.temperature_2m_min[0])}°`; }
+  const np = nextPrayer(); if (np) { $('#prN').textContent = np.n; $('#prS').textContent = 'الأذان ' + t12(np.hm); }
+  const mats = get('materials', []).filter(m => m.price != null).slice(0, 4);
+  $('#mats').innerHTML = mats.length ? '<div class="k" style="font-size:.75rem;color:var(--muted);margin-bottom:4px">🏗️ مواد البناء (' + esc(S.currency) + ')</div>' + mats.map(m => `<div class="r"><span>${esc(m.name)} <span class="muted small">/ ${esc(m.unit)}</span></span><b class="num">${nf(m.price, 2)}</b></div>`).join('') : '<div class="muted small">🏗️ أضف أسعار مواد البناء من اللوحة الكاملة</div>';
+  $('#mats').style.display = '';
+  if (D.t) { const t = new Date(D.t); $('#upd').textContent = 'آخر تحديث ' + t.toLocaleTimeString(LOC === 'en-US' ? 'ar-EG-u-nu-latn' : 'ar-EG', { hour: '2-digit', minute: '2-digit' }); }
+}
+function tick() {
+  const np = nextPrayer(); if (!np) return;
+  const s = Math.max(0, Math.floor((np.t - Date.now()) / 1000));
+  $('#prC').textContent = [Math.floor(s / 3600), Math.floor(s % 3600 / 60), s % 60].map(x => String(x).padStart(2, '0')).join(':');
+}
+render(); refresh(); tick();
+setInterval(tick, 1000);
+setInterval(refresh, 10 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - (D.t || 0) > 5 * 60000) refresh(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+</script>
+</body>
+</html>

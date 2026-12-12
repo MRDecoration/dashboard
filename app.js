@@ -645,6 +645,18 @@ function renderDrawer() {
   <div class="field"><label>Public Key</label><input type="text" id="eKey" value="${esc(S.ejs.key)}" dir="ltr" style="flex:1.4"></div>
   </details>
 
+  <h3 id="secWidget">📲 الويدجيت على الشاشة الرئيسية</h3>
+  <div class="help"><b>🍎 الآيفون والآيباد (ويظهر على سطح مكتب الماك أيضاً):</b><br>
+  1) ثبّت تطبيق <b>Scriptable</b> المجاني من App Store.<br>
+  2) اضغط «نسخ كود ويدجيت الآيفون» هنا (من الآيفون نفسه).<br>
+  3) افتح Scriptable ← اضغط <b>＋</b> ← الصق الكود ← سمِّه «لوحتي».<br>
+  4) اضغط مطولاً على الشاشة الرئيسية ← <b>＋</b> ← Scriptable ← اختر الحجم ← اضغط على الويدجيت ← Script: «لوحتي».<br>
+  💻 على الماك (macOS 14 أو أحدث): كليك يمين على سطح المكتب ← «تعديل عناصر الواجهة» ← ستجد ويدجيتات الآيفون، اسحب Scriptable للمكتب.</div>
+  <div class="btn-row"><button class="btn sm primary" id="wCopy">📋 نسخ كود ويدجيت الآيفون</button>${navigator.share ? '<button class="btn sm" id="wShare">↗︎ مشاركة الكود</button>' : ''}</div>
+  <div class="help"><b>🤖 الأندرويد والماك (ويدجيت ويب):</b> افتح صفحة الويدجيت ← في Chrome اختر ⋮ ← «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». على الماك تفتح كنافذة صغيرة تقدر تخليها جنب شغلك.</div>
+  <div class="btn-row"><a class="btn sm" href="widget.html" target="_blank" rel="noopener">🪟 فتح صفحة الويدجيت</a></div>
+  <div class="help">بعد تغيير العملة أو المدينة أو الأسعار اليدوية، انسخ كود الآيفون من جديد والصقه مكان القديم في Scriptable.</div>
+
   <h3>💾 النسخ الاحتياطي والنقل بين الأجهزة</h3>
   <div class="help">صدّر إعداداتك ومواد البناء والتنبيهات من الماك واستوردها على الموبايل.</div>
   <div class="btn-row"><button class="btn sm" id="bExp">⬇︎ تصدير</button><label class="btn sm">⬆︎ استيراد<input type="file" id="bImp" accept=".json" hidden></label><button class="btn sm danger" id="bReset">إعادة ضبط المظهر</button></div>`;
@@ -713,6 +725,26 @@ function renderDrawer() {
     catch (er) { toast('تعذّر إرسال الإيميل', er.message); }
     b.disabled = false; b.textContent = '💾 حفظ وتجربة'; renderDrawer();
   };
+  let tpl = null;
+  fetch('widget-ios.js?v=' + Date.now()).then(r => r.text()).then(t => tpl = t).catch(() => { });
+  const widgetCode = () => {
+    if (!tpl) return null;
+    const cfg = {
+      url: location.href.split(/[?#]/)[0].replace(/index\.html$/, ''), currency: S.currency, watch: S.watch.filter(c => c !== S.currency),
+      city: S.city.name, lat: S.city.lat, lon: S.city.lon, method: S.method, goldPremium: +S.goldPremium || 0, materialsUrl: S.materialsUrl,
+      materials: M.filter(m => m.price != null && !m.demo).map(m => ({ name: m.name, unit: m.unit, price: m.price })),
+      theme: S.theme, bg: S.bg, accent: S.accent, alpha: S.alpha, radius: S.radius,
+    };
+    return tpl.replace('__CFG__', JSON.stringify(cfg, null, 2));
+  };
+  $('#wCopy').onclick = () => {
+    const code = widgetCode(); if (!code) return toast('لحظة… جارٍ تجهيز الكود', 'حاول مرة أخرى بعد ثانية');
+    navigator.clipboard.writeText(code).then(() => toast('تم نسخ كود الويدجيت ✓', 'الصقه في تطبيق Scriptable')).catch(() => {
+      modal(`<h3>انسخ الكود</h3><textarea id="wTa" readonly style="width:100%;height:240px;direction:ltr;font-size:.7rem;background:rgba(0,0,0,.25);color:inherit;border-radius:10px;padding:8px">${esc(code)}</textarea><div class="modal-actions"><button class="btn" onclick="closeModal()">إغلاق</button></div>`);
+      const ta = $('#wTa'); ta.focus(); ta.select();
+    });
+  };
+  $('#wShare') && ($('#wShare').onclick = () => { const code = widgetCode(); if (code) navigator.share({ title: 'ويدجيت لوحتي', text: code }).catch(() => { }); });
   $('#bExp').onclick = () => {
     const blob = new Blob([JSON.stringify({ v: 1, settings: S, materials: M, rules: R }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `dashboard-backup-${ymd()}.json`; a.click();
